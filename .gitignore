@@ -147,3 +147,10 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+
+# Vercel
+.vercel
+
+# Next.js
+next-env.d.ts
