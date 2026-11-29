@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 
 type ModalKind = "worker" | "client" | "company" | null;
 type WorkerMode = "manual" | "voice" | "cv";
@@ -8,13 +8,14 @@ type WorkerMode = "manual" | "voice" | "cv";
 export default function Home() {
   const [modalKind, setModalKind] = useState<ModalKind>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const modalRef = useRef<HTMLElement | null>(null);
 
-  // حالة مودال العامل
   const [workerMode, setWorkerMode] = useState<WorkerMode>("manual");
   const [isRecording, setIsRecording] = useState(false);
-  const [cvFileName, setCvFileName] = useState<string>("لسه ما اخترتش ملف");
+  const [cvFileName, setCvFileName] = useState<string>(
+    "اختار PDF أو Word أو صورة من جهازك"
+  );
 
-  // حالة مودال طلب الخدمة (٣ خطوات)
   const [serviceStep, setServiceStep] = useState<1 | 2 | 3>(1);
   const [serviceType, setServiceType] = useState("");
   const [serviceArea, setServiceArea] = useState("");
@@ -38,7 +39,16 @@ export default function Home() {
     setIsRecording(false);
     if (kind === "client") {
       setServiceStep(1);
+      setServiceType("");
+      setServiceArea("");
+      setServiceDesc("");
+      setServiceDate("أقرب وقت متاح");
+      setServiceTime("أي وقت مناسب");
+      setServiceBudget("");
     }
+    window.setTimeout(() => {
+      if (modalRef.current) modalRef.current.scrollTop = 0;
+    }, 0);
   };
 
   const closeModal = () => {
@@ -48,8 +58,8 @@ export default function Home() {
 
   useEffect(() => {
     document.body.style.overflow = modalKind ? "hidden" : "";
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && modalKind) closeModal();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && modalKind) closeModal();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -115,7 +125,6 @@ export default function Home() {
               بنفسك
             </p>
           </div>
-
           <div className="hero-visual" aria-hidden="true">
             <div className="sun"></div>
             <div className="float-card card-one">
@@ -173,7 +182,6 @@ export default function Home() {
                 ابدأ ملفك <span>←</span>
               </button>
             </article>
-
             <article className="path-card service-card">
               <div className="path-icon orange-icon">
                 <span>⌕</span>
@@ -196,7 +204,6 @@ export default function Home() {
                 اطلب خدمة <span>←</span>
               </button>
             </article>
-
             <article className="path-card company-card" id="companies">
               <div className="path-icon green-icon">
                 <span>▦</span>
@@ -298,6 +305,7 @@ export default function Home() {
           }}
         >
           <section
+            ref={modalRef}
             className="modal"
             role="dialog"
             aria-modal="true"
@@ -314,14 +322,13 @@ export default function Home() {
             </button>
 
             {modalKind === "worker" && (
-              <div>
+              <div id="modal-content">
                 <p className="modal-eyebrow">ملفك المهني — خطوة خطوة</p>
                 <h2 id="modal-title">تحب تبدأ إزاي؟</h2>
                 <p className="modal-lead">
                   اختار الطريقة الأسهل ليك. تقدر تراجع وتعدّل كل حاجة قبل ما
                   تعتمد ملفك.
                 </p>
-
                 <div className="mode-grid">
                   <button
                     type="button"
@@ -358,134 +365,136 @@ export default function Home() {
                   </button>
                 </div>
 
-                {workerMode === "voice" && (
+                <div id="worker-panel">
+                  {workerMode === "voice" && (
+                    <div className="upload-box">
+                      <b>ابدأ حكايتك عن شغلك</b>
+                      <p>
+                        اتكلم براحتك: اسمك، مهنتك، خبرتك والمنطقة اللي بتشتغل
+                        فيها.
+                      </p>
+                      <button
+                        type="button"
+                        className="button button-primary"
+                        id="record-demo"
+                        onClick={() => {
+                          const next = !isRecording;
+                          setIsRecording(next);
+                          showToast(
+                            next
+                              ? "شكل تجريبي فقط — الصوت لا يُرسل أو يُحفظ"
+                              : "تم إيقاف التسجيل التجريبي"
+                          );
+                        }}
+                      >
+                        {isRecording
+                          ? "■ إيقاف التسجيل"
+                          : "🎙 ابدأ تسجيل تجريبي"}
+                      </button>
+                      <p className="demo-note">
+                        عرض تجريبي للواجهة فقط. التسجيل الصوتي الحقيقي يحتاج ربط
+                        خدمة AI وموافقتك قبل أي حفظ.
+                      </p>
+                    </div>
+                  )}
+
+                  {workerMode === "cv" && (
+                    <div className="upload-box">
+                      <b>ارفع السيرة الذاتية</b>
+                      <p>هنستخدمها لتجهيز بيانات الملف عشان تراجعها بنفسك.</p>
+                      <input
+                        id="cv-file"
+                        type="file"
+                        accept=".pdf,.doc,.docx,image/*"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          setCvFileName(
+                            f ? `تم اختيار: ${f.name}` : "لسه ما اخترتش ملف"
+                          );
+                        }}
+                      />
+                      <p id="file-status">{cvFileName}</p>
+                      <p className="demo-note">
+                        رفع الملف هنا للتجربة فقط؛ استخراج البيانات الفعلي
+                        هيتضاف مع تكامل AI.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="form-row">
+                    <div className="field">
+                      <label htmlFor="worker-name">اسمك</label>
+                      <input id="worker-name" placeholder="اكتب اسمك" />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="worker-job">مهنتك</label>
+                      <select id="worker-job" defaultValue="">
+                        <option value="">اختار مهنتك</option>
+                        <option>سباك</option>
+                        <option>كهربائي</option>
+                        <option>فني تكييف</option>
+                        <option>نجار</option>
+                        <option>سائق</option>
+                        <option>مهنة تانية</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <div className="field">
+                      <label htmlFor="worker-area">منطقتك</label>
+                      <input
+                        id="worker-area"
+                        placeholder="المحافظة أو المنطقة"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="worker-years">سنين الخبرة</label>
+                      <select id="worker-years">
+                        <option>اختار المدة</option>
+                        <option>لسه بادئ</option>
+                        <option>أقل من ٣ سنين</option>
+                        <option>٣ إلى ٧ سنين</option>
+                        <option>أكتر من ٧ سنين</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="worker-about">
+                      إيه نوع الشغل اللي بتعرف تعمله؟
+                    </label>
+                    <textarea
+                      id="worker-about"
+                      placeholder="مثال: تأسيس وصيانة سباكة الشقق وإصلاح التسريبات"
+                    />
+                  </div>
                   <div className="upload-box">
-                    <b>ابدأ حكايتك عن شغلك</b>
-                    <p>
-                      اتكلم براحتك: اسمك، مهنتك، خبرتك والمنطقة اللي بتشتغل
-                      فيها.
-                    </p>
+                    ضيف صور أو فيديوهات من شغلك السابق
+                    <br />
+                    <input type="file" accept="image/*,video/*" multiple />
+                  </div>
+                  <div className="modal-actions">
+                    <span className="step-label">
+                      المعلومات قابلة للتعديل قبل النشر
+                    </span>
                     <button
                       type="button"
                       className="button button-primary"
-                      onClick={() => {
-                        const next = !isRecording;
-                        setIsRecording(next);
+                      id="save-worker"
+                      onClick={() =>
                         showToast(
-                          next
-                            ? "شكل تجريبي فقط — الصوت لا يُرسل أو يُحفظ"
-                            : "تم إيقاف التسجيل التجريبي"
-                        );
-                      }}
+                          "النموذج تجريبي — الحفظ وربط الذكاء الاصطناعي ضمن التطوير القادم"
+                        )
+                      }
                     >
-                      {isRecording ? "■ إيقاف التسجيل" : "🎙 ابدأ تسجيل تجريبي"}
+                      معاينة ملفي
                     </button>
-                    <p className="demo-note">
-                      عرض تجريبي للواجهة فقط. التسجيل الصوتي الحقيقي يحتاج ربط
-                      خدمة AI وموافقتك قبل أي حفظ.
-                    </p>
                   </div>
-                )}
-
-                {workerMode === "cv" && (
-                  <div className="upload-box">
-                    <b>ارفع السيرة الذاتية</b>
-                    <p>هنستخدمها لتجهيز بيانات الملف عشان تراجعها بنفسك.</p>
-                    <input
-                      id="cv-file"
-                      type="file"
-                      accept=".pdf,.doc,.docx,image/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        setCvFileName(
-                          file ? `تم اختيار: ${file.name}` : "لسه ما اخترتش ملف"
-                        );
-                      }}
-                    />
-                    <p id="file-status">{cvFileName}</p>
-                    <p className="demo-note">
-                      رفع الملف هنا للتجربة فقط؛ استخراج البيانات الفعلي هيتضاف
-                      مع تكامل AI.
-                    </p>
-                  </div>
-                )}
-
-                <div className="form-row">
-                  <div className="field">
-                    <label htmlFor="worker-name">اسمك</label>
-                    <input id="worker-name" placeholder="اكتب اسمك" />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="worker-job">مهنتك</label>
-                    <select id="worker-job" defaultValue="">
-                      <option value="">اختار مهنتك</option>
-                      <option>سباك</option>
-                      <option>كهربائي</option>
-                      <option>فني تكييف</option>
-                      <option>نجار</option>
-                      <option>سائق</option>
-                      <option>مهنة تانية</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="field">
-                    <label htmlFor="worker-area">منطقتك</label>
-                    <input
-                      id="worker-area"
-                      placeholder="المحافظة أو المنطقة"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="worker-years">سنين الخبرة</label>
-                    <select id="worker-years" defaultValue="اختار المدة">
-                      <option>اختار المدة</option>
-                      <option>لسه بادئ</option>
-                      <option>أقل من ٣ سنين</option>
-                      <option>٣ إلى ٧ سنين</option>
-                      <option>أكتر من ٧ سنين</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="worker-about">
-                    إيه نوع الشغل اللي بتعرف تعمله؟
-                  </label>
-                  <textarea
-                    id="worker-about"
-                    placeholder="مثال: تأسيس وصيانة سباكة الشقق وإصلاح التسريبات"
-                  />
-                </div>
-
-                <div className="upload-box">
-                  ضيف صور أو فيديوهات من شغلك السابق
-                  <br />
-                  <input type="file" accept="image/*,video/*" multiple />
-                </div>
-
-                <div className="modal-actions">
-                  <span className="step-label">
-                    المعلومات قابلة للتعديل قبل النشر
-                  </span>
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    onClick={() =>
-                      showToast(
-                        "النموذج تجريبي — الحفظ وربط قاعدة البيانات ضمن التطوير القادم"
-                      )
-                    }
-                  >
-                    معاينة ملفي
-                  </button>
                 </div>
               </div>
             )}
 
             {modalKind === "client" && (
-              <div>
+              <div id="modal-content">
                 {serviceStep === 1 && (
                   <>
                     <p className="modal-eyebrow">طلب خدمة — ١ من ٣</p>
@@ -536,9 +545,10 @@ export default function Home() {
                     <button
                       type="button"
                       className="button button-light"
+                      id="voice-request"
                       onClick={() =>
                         showToast(
-                          "التسجيل الصوتي للطلب هيتضاف في الخطوة الجاية"
+                          "التسجيل الصوتي للمشكلة ضمن نموذج الواجهة — يتطلب ربط AI لاحقًا"
                         )
                       }
                     >
@@ -551,7 +561,14 @@ export default function Home() {
                       <button
                         type="button"
                         className="button button-primary"
-                        onClick={() => setServiceStep(2)}
+                        id="service-next"
+                        onClick={() => {
+                          if (!serviceType) {
+                            showToast("اختار نوع الخدمة الأول");
+                            return;
+                          }
+                          setServiceStep(2);
+                        }}
                       >
                         كمّل <span>←</span>
                       </button>
@@ -611,12 +628,18 @@ export default function Home() {
                     <div className="upload-box">
                       صورة للمشكلة (اختياري)
                       <br />
-                      <input id="service-photo" type="file" accept="image/*" multiple />
+                      <input
+                        id="service-photo"
+                        type="file"
+                        accept="image/*"
+                        multiple
+                      />
                     </div>
                     <div className="modal-actions">
                       <button
                         type="button"
                         className="button button-outline"
+                        id="service-back"
                         onClick={() => setServiceStep(1)}
                       >
                         رجوع
@@ -624,6 +647,7 @@ export default function Home() {
                       <button
                         type="button"
                         className="button button-primary"
+                        id="service-next"
                         onClick={() => setServiceStep(3)}
                       >
                         شوف الاختيارات <span>←</span>
@@ -642,15 +666,12 @@ export default function Home() {
                       البيانات دي أمثلة للواجهة فقط. المطابقة الحقيقية هتعتمد
                       على التخصص والمنطقة والتوافر.
                     </p>
-                    <div className="progress">
-                      <span style={{ width: "100%" }}></span>
-                    </div>
                     <div className="result-grid">
                       <div className="provider-result">
                         <div>
                           <b>أحمد — {serviceType || "فني صيانة"}</b>
                           <small>
-                            {serviceArea || "منطقتك"} · {serviceDate} ({serviceTime}) · خبرة ٧ سنين
+                            {serviceArea || "منطقتك"} · خبرة ٧ سنين · متاح بكرة
                           </small>
                         </div>
                         <span className="badge">ملف مكتمل</span>
@@ -659,7 +680,8 @@ export default function Home() {
                         <div>
                           <b>محمود — مقدم خدمة</b>
                           <small>
-                            {serviceArea || "منطقتك"} · خبرة ٤ سنين · تقييمات عملاء
+                            {serviceArea || "منطقتك"} · خبرة ٤ سنين · تقييمات
+                            عملاء
                           </small>
                         </div>
                         <span className="badge">قريب منك</span>
@@ -673,6 +695,7 @@ export default function Home() {
                       <button
                         type="button"
                         className="button button-outline"
+                        id="service-back"
                         onClick={() => setServiceStep(2)}
                       >
                         رجوع
@@ -680,12 +703,14 @@ export default function Home() {
                       <button
                         type="button"
                         className="button button-primary"
-                        onClick={() => {
-                          showToast("تم تسجيل طلب الخدمة التجريبي بنجاح");
-                          closeModal();
-                        }}
+                        id="send-request"
+                        onClick={() =>
+                          showToast(
+                            "نموذج توضيحي — إرسال الطلب يحتاج حسابات وخادمًا خلفيًا"
+                          )
+                        }
                       >
-                        تأكيد الطلب التجريبي
+                        طلب تواصل
                       </button>
                     </div>
                   </>
@@ -694,34 +719,38 @@ export default function Home() {
             )}
 
             {modalKind === "company" && (
-              <div>
-                <p className="modal-eyebrow">للشركات وأصحاب الأعمال</p>
-                <h2 id="modal-title">مساحة التوظيف والعمالة قريبًا</h2>
+              <div id="modal-content">
+                <p className="modal-eyebrow">مسار الشركات</p>
+                <h2 id="modal-title">توظيف أسهل للفرق</h2>
                 <p className="modal-lead">
-                  بنجهز تجربة للشركات للوصول للعمال والفنيين الموثّقين حسب
-                  المهارة والمنطقة بسهولة.
+                  مساحة الشركات جزء من الرؤية الكاملة. في النموذج الأولي بنعرضها
+                  كمسار قادم بينما نركز على تجربة العامل والعميل.
                 </p>
-                <div className="field">
-                  <label htmlFor="company-email">بريد إلكتروني للتواصل المبكر (اختياري)</label>
-                  <input id="company-email" type="email" placeholder="hr@company.com" />
+                <div className="provider-result">
+                  <div>
+                    <b>نشر وظيفة</b>
+                    <small>المسمى، المكان، المهارات، ونوع الدوام</small>
+                  </div>
+                  <span className="badge">مرحلة لاحقة</span>
+                </div>
+                <div className="provider-result">
+                  <div>
+                    <b>دليل المرشحين</b>
+                    <small>ملفات مهنية ومهارات وأعمال سابقة</small>
+                  </div>
+                  <span className="badge">مرحلة لاحقة</span>
                 </div>
                 <div className="modal-actions">
+                  <span className="step-label">
+                    كل الأسماء والوظائف هنا أمثلة فقط
+                  </span>
                   <button
                     type="button"
                     className="button button-outline"
+                    id="company-close"
                     onClick={closeModal}
                   >
-                    إغلاق
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    onClick={() => {
-                      showToast("تم تسجيل اهتمامك — هنحدّثك عند إطلاق بوابة الشركات");
-                      closeModal();
-                    }}
-                  >
-                    إبلاغني عند الإطلاق
+                    تمام
                   </button>
                 </div>
               </div>
