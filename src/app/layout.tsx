@@ -1,15 +1,9 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "BWCR | طريقك للشغل والخدمة",
-  description: "شغل وخدمات أقرب ليك — اختار اللي يناسبك وهنمشي معاك خطوة بخطوة.",
-};
-
-export const viewport: Viewport = {
-  themeColor: "#112a46",
-  width: "device-width",
-  initialScale: 1,
+  title: "BWCR",
+  description: "منصة BWCR للخدمات الفورية والعمالة والأعمال",
 };
 
 export default function RootLayout({
@@ -19,7 +13,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl">
-      <body>{children}</body>
+      <body className="min-h-screen antialiased selection:bg-blue-600 selection:text-white">
+        {children}
+      </body>
     </html>
   );
 }

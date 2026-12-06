@@ -1,771 +1,146 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import { useState } from "react";
+import Link from "next/link";
 
-type ModalKind = "worker" | "client" | "company" | null;
-type WorkerMode = "manual" | "voice" | "cv";
+type ActionItem = {
+  id: string;
+  label: string;
+  href: string;
+};
 
-export default function Home() {
-  const [modalKind, setModalKind] = useState<ModalKind>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const modalRef = useRef<HTMLElement | null>(null);
+const ACTIONS: ActionItem[] = [
+  {
+    id: "partner",
+    label: "عايز اعرض شغلي او اكون شريك معاكم",
+    href: "/WorkerPage",
+  },
+  {
+    id: "instant-service",
+    label: "عايز خدمة فورية",
+    href: "/instant-service",
+  },
+  {
+    id: "hire",
+    label: "محتاج عمال لشركتي، مطعمي، محلي",
+    href: "/hire",
+  },
+];
 
-  const [workerMode, setWorkerMode] = useState<WorkerMode>("manual");
-  const [isRecording, setIsRecording] = useState(false);
-  const [cvFileName, setCvFileName] = useState<string>(
-    "اختار PDF أو Word أو صورة من جهازك"
-  );
-
-  const [serviceStep, setServiceStep] = useState<1 | 2 | 3>(1);
-  const [serviceType, setServiceType] = useState("");
-  const [serviceArea, setServiceArea] = useState("");
-  const [serviceDesc, setServiceDesc] = useState("");
-  const [serviceDate, setServiceDate] = useState("أقرب وقت متاح");
-  const [serviceTime, setServiceTime] = useState("أي وقت مناسب");
-  const [serviceBudget, setServiceBudget] = useState("");
-
-  const showToast = (message: string) => {
-    setToastMsg(message);
-  };
-
-  useEffect(() => {
-    if (!toastMsg) return;
-    const timer = window.setTimeout(() => setToastMsg(null), 2800);
-    return () => window.clearTimeout(timer);
-  }, [toastMsg]);
-
-  const openModal = (kind: ModalKind) => {
-    setModalKind(kind);
-    setIsRecording(false);
-    if (kind === "client") {
-      setServiceStep(1);
-      setServiceType("");
-      setServiceArea("");
-      setServiceDesc("");
-      setServiceDate("أقرب وقت متاح");
-      setServiceTime("أي وقت مناسب");
-      setServiceBudget("");
-    }
-    window.setTimeout(() => {
-      if (modalRef.current) modalRef.current.scrollTop = 0;
-    }, 0);
-  };
-
-  const closeModal = () => {
-    setModalKind(null);
-    setIsRecording(false);
-  };
-
-  useEffect(() => {
-    document.body.style.overflow = modalKind ? "hidden" : "";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && modalKind) closeModal();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [modalKind]);
+export default function HomePage() {
+  const [isBlack, setIsBlack] = useState(false);
 
   return (
-    <>
-      <header className="topbar">
-        <a className="brand" href="#home" aria-label="BWCR الصفحة الرئيسية">
-          <span className="brand-mark">B</span>
-          <span>BWCR</span>
-        </a>
-        <nav className="main-nav" aria-label="التنقل الرئيسي">
-          <a href="#how">إزاي بنساعدك</a>
-          <a href="#services">الخدمات</a>
-          <a href="#companies">للشركات</a>
-        </nav>
+    <main
+      className={`relative min-h-screen w-full overflow-hidden px-5 py-6 flex flex-col justify-between transition-colors duration-200 ${
+        isBlack
+          ? "bg-black text-white"
+          : "bg-gradient-to-b from-[#e8efff] via-[#f3f5ff] to-[#e5ecff] text-[#0b0f19]"
+      }`}
+    >
+      {/* الدوائر الخلفية المشابهة للصورة */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -top-14 -left-14 h-48 w-48 rounded-full border-[14px] transition-colors duration-200 ${
+          isBlack ? "border-zinc-800 bg-zinc-950" : "border-[#dbe5ff] bg-[#eef3ff]"
+        }`}
+      />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute top-[23%] -right-9 h-28 w-28 rounded-full shadow-inner transition-colors duration-200 ${
+          isBlack
+            ? "bg-gradient-to-br from-zinc-800 to-zinc-900"
+            : "bg-gradient-to-br from-[#c9d7ff] to-[#dfe8ff]"
+        }`}
+      />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -bottom-20 -right-14 h-56 w-56 rounded-full border-[14px] transition-colors duration-200 ${
+          isBlack ? "border-zinc-800 bg-zinc-950" : "border-[#dbe5ff] bg-[#eef3ff]"
+        }`}
+      />
+
+      {/* زر التبديل العلوي */}
+      <div className="relative z-10 mx-auto flex w-full max-w-md justify-end">
         <button
           type="button"
-          className="button button-small button-outline"
-          onClick={() => openModal("worker")}
+          aria-label={isBlack ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الأسود"}
+          aria-pressed={isBlack}
+          onClick={() => setIsBlack((prev) => !prev)}
+          className={`flex h-11 w-11 items-center justify-center rounded-full shadow-md transition active:scale-95 ${
+            isBlack
+              ? "bg-zinc-900 text-amber-400 ring-1 ring-zinc-700 hover:bg-zinc-800"
+              : "bg-[#0f172a] text-white hover:bg-slate-800"
+          }`}
         >
-          ابدأ بسهولة
+          {isBlack ? (
+            /* شمس صفراء عند تفعيل الوضع الأسود/الليلي */
+            <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18.75a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-1.5a.75.75 0 01.75-.75zM7.757 17.834a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 5.106a.75.75 0 00-1.06 1.06l1.59 1.591a.75.75 0 001.061-1.06l-1.59-1.591z" />
+            </svg>
+          ) : (
+            /* هلال عند الوضع الفاتح */
+            <svg className="h-4 w-4 -rotate-12" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+          )}
         </button>
-      </header>
-
-      <main id="home">
-        <section className="hero wrap">
-          <div className="hero-copy">
-            <p className="eyebrow">
-              <span className="dot"></span> شغل وخدمات أقرب ليك
-            </p>
-            <h1>
-              قولنا محتاج إيه،
-              <br />
-              <span>وهنسهّل عليك الخطوة الجاية.</span>
-            </h1>
-            <p className="hero-text">
-              بتدور على شغل؟ محتاج فني أو مقدم خدمة؟ اختار اللي يناسبك وهنمشي
-              معاك خطوة بخطوة، من غير كلام معقد.
-            </p>
-            <div className="hero-actions">
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => openModal("worker")}
-              >
-                بدور على شغل <span aria-hidden="true">←</span>
-              </button>
-              <button
-                type="button"
-                className="button button-light"
-                onClick={() => openModal("client")}
-              >
-                محتاج خدمة <span aria-hidden="true">←</span>
-              </button>
-            </div>
-            <p className="helper">
-              <span className="check">✓</span> تقدر تكمّل بياناتك بصوتك أو تكتبها
-              بنفسك
-            </p>
-          </div>
-          <div className="hero-visual" aria-hidden="true">
-            <div className="sun"></div>
-            <div className="float-card card-one">
-              <span className="mini-icon mint">✓</span>
-              <span>
-                <b>خطوات واضحة</b>
-                <small>سؤال واحد في كل مرة</small>
-              </span>
-            </div>
-            <div className="worker-illustration">
-              <div className="head"></div>
-              <div className="body"></div>
-              <div className="toolbox">✦</div>
-            </div>
-            <div className="float-card card-two">
-              <span className="mini-icon peach">⌕</span>
-              <span>
-                <b>اختيارات قريبة</b>
-                <small>حسب مهارتك ومكانك</small>
-              </span>
-            </div>
-            <span className="spark spark-a">✳</span>
-            <span className="spark spark-b">✦</span>
-          </div>
-        </section>
-
-        <section className="paths wrap" id="services">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">اختار طريقك</p>
-              <h2>هنبدأ منين؟</h2>
-            </div>
-            <p>كل طريق معمول عشان يوصلك للي محتاجه بأقل خطوات.</p>
-          </div>
-          <div className="path-grid">
-            <article className="path-card work-card">
-              <div className="path-icon blue-icon">
-                <span>↗</span>
-              </div>
-              <span className="card-kicker">للعامل ومقدم الخدمة</span>
-              <h3>بدور على شغل</h3>
-              <p>
-                اعمل ملف مهني بسيط، وضيف خبرتك وشغلك السابق، وخلي الفرص
-                المناسبة تقدر تلاقيك.
-              </p>
-              <ul>
-                <li>سجّل بصوتك أو ارفع CV</li>
-                <li>ضيف صور وفيديوهات من شغلك</li>
-              </ul>
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => openModal("worker")}
-              >
-                ابدأ ملفك <span>←</span>
-              </button>
-            </article>
-            <article className="path-card service-card">
-              <div className="path-icon orange-icon">
-                <span>⌕</span>
-              </div>
-              <span className="card-kicker">للبيت أو الشغل</span>
-              <h3>محتاج حد يساعدني</h3>
-              <p>
-                احكي المشكلة أو اختار الخدمة، وحدد منطقتك والوقت المناسب.
-                هنعرّفك على مقدمي خدمات مناسبين.
-              </p>
-              <ul>
-                <li>اكتب أو سجّل وصف المشكلة</li>
-                <li>قارن الخبرة والتقييمات</li>
-              </ul>
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => openModal("client")}
-              >
-                اطلب خدمة <span>←</span>
-              </button>
-            </article>
-            <article className="path-card company-card" id="companies">
-              <div className="path-icon green-icon">
-                <span>▦</span>
-              </div>
-              <span className="card-kicker">للشركات وأصحاب الأعمال</span>
-              <h3>بدور على عمالة</h3>
-              <p>
-                قريبًا: مساحة للشركات لنشر الوظائف والوصول للمرشحين وإدارة
-                طلبات التوظيف.
-              </p>
-              <ul>
-                <li>ملف شركة موثّق</li>
-                <li>بحث وفرز المرشحين</li>
-              </ul>
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => openModal("company")}
-              >
-                اعرف أكتر <span>←</span>
-              </button>
-            </article>
-          </div>
-        </section>
-
-        <section className="steps-band" id="how">
-          <div className="wrap steps-content">
-            <div>
-              <p className="eyebrow">من أول خطوة لحد ما توصل</p>
-              <h2>طريق بسيط وواضح</h2>
-              <p>ولو وقفت في أي خطوة، تقدر ترجع وتكمّل وقت ما تحب.</p>
-            </div>
-            <div className="steps-row">
-              <div className="step">
-                <span>١</span>
-                <b>اختار اللي محتاجه</b>
-                <small>شغل أو خدمة</small>
-              </div>
-              <i>←</i>
-              <div className="step">
-                <span>٢</span>
-                <b>احكي لنا ببساطة</b>
-                <small>صوت أو كتابة</small>
-              </div>
-              <i>←</i>
-              <div className="step">
-                <span>٣</span>
-                <b>راجع التفاصيل</b>
-                <small>عدّل قبل التأكيد</small>
-              </div>
-              <i>←</i>
-              <div className="step">
-                <span>٤</span>
-                <b>ابدأ التواصل</b>
-                <small>مع الطرف المناسب</small>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="trust wrap">
-          <div className="trust-mark">✓</div>
-          <div>
-            <h2>قرارك ومعلوماتك في إيدك</h2>
-            <p>
-              راجع ملفك قبل نشره، واختار إمتى تشارك بيانات التواصل. أي توثيق
-              أو تقييم لازم يكون مفهوم وواضح.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="button button-outline"
-            onClick={() => openModal("worker")}
-          >
-            جرّب النموذج
-          </button>
-        </section>
-      </main>
-
-      <footer className="footer">
-        <div className="wrap footer-row">
-          <a className="brand" href="#home">
-            <span className="brand-mark">B</span>
-            <span>BWCR</span>
-          </a>
-          <p>
-            تصوّر أولي للويب سايت — البيانات والوظائف المعروضة للتجربة فقط.
-          </p>
-          <span>© BWCR</span>
-        </div>
-      </footer>
-
-      {modalKind && (
-        <div
-          className="modal-backdrop"
-          id="modal"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeModal();
-          }}
-        >
-          <section
-            ref={modalRef}
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-title"
-          >
-            <button
-              type="button"
-              className="close-button"
-              id="close-modal"
-              aria-label="إغلاق"
-              onClick={closeModal}
-            >
-              ×
-            </button>
-
-            {modalKind === "worker" && (
-              <div id="modal-content">
-                <p className="modal-eyebrow">ملفك المهني — خطوة خطوة</p>
-                <h2 id="modal-title">تحب تبدأ إزاي؟</h2>
-                <p className="modal-lead">
-                  اختار الطريقة الأسهل ليك. تقدر تراجع وتعدّل كل حاجة قبل ما
-                  تعتمد ملفك.
-                </p>
-                <div className="mode-grid">
-                  <button
-                    type="button"
-                    className={`mode-button ${workerMode === "voice" ? "active" : ""}`}
-                    onClick={() => setWorkerMode("voice")}
-                  >
-                    <span>🎙</span>
-                    <span>
-                      <b>أحكي بصوتي</b>
-                      <small>المساعد يسألك سؤال سؤال</small>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`mode-button ${workerMode === "cv" ? "active" : ""}`}
-                    onClick={() => setWorkerMode("cv")}
-                  >
-                    <span>📄</span>
-                    <span>
-                      <b>أرفع CV</b>
-                      <small>نجهز البيانات للمراجعة</small>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`mode-button ${workerMode === "manual" ? "active" : ""}`}
-                    onClick={() => setWorkerMode("manual")}
-                  >
-                    <span>✎</span>
-                    <span>
-                      <b>أكتب بنفسي</b>
-                      <small>بيانات بسيطة وواضحة</small>
-                    </span>
-                  </button>
-                </div>
-
-                <div id="worker-panel">
-                  {workerMode === "voice" && (
-                    <div className="upload-box">
-                      <b>ابدأ حكايتك عن شغلك</b>
-                      <p>
-                        اتكلم براحتك: اسمك، مهنتك، خبرتك والمنطقة اللي بتشتغل
-                        فيها.
-                      </p>
-                      <button
-                        type="button"
-                        className="button button-primary"
-                        id="record-demo"
-                        onClick={() => {
-                          const next = !isRecording;
-                          setIsRecording(next);
-                          showToast(
-                            next
-                              ? "شكل تجريبي فقط — الصوت لا يُرسل أو يُحفظ"
-                              : "تم إيقاف التسجيل التجريبي"
-                          );
-                        }}
-                      >
-                        {isRecording
-                          ? "■ إيقاف التسجيل"
-                          : "🎙 ابدأ تسجيل تجريبي"}
-                      </button>
-                      <p className="demo-note">
-                        عرض تجريبي للواجهة فقط. التسجيل الصوتي الحقيقي يحتاج ربط
-                        خدمة AI وموافقتك قبل أي حفظ.
-                      </p>
-                    </div>
-                  )}
-
-                  {workerMode === "cv" && (
-                    <div className="upload-box">
-                      <b>ارفع السيرة الذاتية</b>
-                      <p>هنستخدمها لتجهيز بيانات الملف عشان تراجعها بنفسك.</p>
-                      <input
-                        id="cv-file"
-                        type="file"
-                        accept=".pdf,.doc,.docx,image/*"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          setCvFileName(
-                            f ? `تم اختيار: ${f.name}` : "لسه ما اخترتش ملف"
-                          );
-                        }}
-                      />
-                      <p id="file-status">{cvFileName}</p>
-                      <p className="demo-note">
-                        رفع الملف هنا للتجربة فقط؛ استخراج البيانات الفعلي
-                        هيتضاف مع تكامل AI.
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="form-row">
-                    <div className="field">
-                      <label htmlFor="worker-name">اسمك</label>
-                      <input id="worker-name" placeholder="اكتب اسمك" />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="worker-job">مهنتك</label>
-                      <select id="worker-job" defaultValue="">
-                        <option value="">اختار مهنتك</option>
-                        <option>سباك</option>
-                        <option>كهربائي</option>
-                        <option>فني تكييف</option>
-                        <option>نجار</option>
-                        <option>سائق</option>
-                        <option>مهنة تانية</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="form-row">
-                    <div className="field">
-                      <label htmlFor="worker-area">منطقتك</label>
-                      <input
-                        id="worker-area"
-                        placeholder="المحافظة أو المنطقة"
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="worker-years">سنين الخبرة</label>
-                      <select id="worker-years">
-                        <option>اختار المدة</option>
-                        <option>لسه بادئ</option>
-                        <option>أقل من ٣ سنين</option>
-                        <option>٣ إلى ٧ سنين</option>
-                        <option>أكتر من ٧ سنين</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="worker-about">
-                      إيه نوع الشغل اللي بتعرف تعمله؟
-                    </label>
-                    <textarea
-                      id="worker-about"
-                      placeholder="مثال: تأسيس وصيانة سباكة الشقق وإصلاح التسريبات"
-                    />
-                  </div>
-                  <div className="upload-box">
-                    ضيف صور أو فيديوهات من شغلك السابق
-                    <br />
-                    <input type="file" accept="image/*,video/*" multiple />
-                  </div>
-                  <div className="modal-actions">
-                    <span className="step-label">
-                      المعلومات قابلة للتعديل قبل النشر
-                    </span>
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      id="save-worker"
-                      onClick={() =>
-                        showToast(
-                          "النموذج تجريبي — الحفظ وربط الذكاء الاصطناعي ضمن التطوير القادم"
-                        )
-                      }
-                    >
-                      معاينة ملفي
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {modalKind === "client" && (
-              <div id="modal-content">
-                {serviceStep === 1 && (
-                  <>
-                    <p className="modal-eyebrow">طلب خدمة — ١ من ٣</p>
-                    <h2 id="modal-title">إيه المشكلة اللي محتاج تحلها؟</h2>
-                    <p className="modal-lead">
-                      اختار أقرب حاجة، وتقدر تشرحها بكلامك بعد كده.
-                    </p>
-                    <div className="progress">
-                      <span style={{ width: "33%" }}></span>
-                    </div>
-                    <div className="form-row">
-                      <div className="field">
-                        <label htmlFor="service-type">نوع الخدمة</label>
-                        <select
-                          id="service-type"
-                          value={serviceType}
-                          onChange={(e) => setServiceType(e.target.value)}
-                        >
-                          <option value="">اختار خدمة</option>
-                          <option>سباكة</option>
-                          <option>كهرباء</option>
-                          <option>تكييف</option>
-                          <option>نجارة</option>
-                          <option>تنظيف</option>
-                          <option>نقل أثاث</option>
-                          <option>حاجة تانية</option>
-                        </select>
-                      </div>
-                      <div className="field">
-                        <label htmlFor="service-area">المنطقة</label>
-                        <input
-                          id="service-area"
-                          value={serviceArea}
-                          onChange={(e) => setServiceArea(e.target.value)}
-                          placeholder="مثال: مدينة نصر"
-                        />
-                      </div>
-                    </div>
-                    <div className="field">
-                      <label htmlFor="service-desc">احكي لنا إيه اللي حصل</label>
-                      <textarea
-                        id="service-desc"
-                        value={serviceDesc}
-                        onChange={(e) => setServiceDesc(e.target.value)}
-                        placeholder="مثال: في تسريب تحت حوض المطبخ"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className="button button-light"
-                      id="voice-request"
-                      onClick={() =>
-                        showToast(
-                          "التسجيل الصوتي للمشكلة ضمن نموذج الواجهة — يتطلب ربط AI لاحقًا"
-                        )
-                      }
-                    >
-                      🎙 أو سجّل وصف المشكلة
-                    </button>
-                    <div className="modal-actions">
-                      <span className="step-label">
-                        تقدر ترجع تعدّل أي معلومة
-                      </span>
-                      <button
-                        type="button"
-                        className="button button-primary"
-                        id="service-next"
-                        onClick={() => {
-                          if (!serviceType) {
-                            showToast("اختار نوع الخدمة الأول");
-                            return;
-                          }
-                          setServiceStep(2);
-                        }}
-                      >
-                        كمّل <span>←</span>
-                      </button>
-                    </div>
-                  </>
-                )}
-
-                {serviceStep === 2 && (
-                  <>
-                    <p className="modal-eyebrow">طلب خدمة — ٢ من ٣</p>
-                    <h2 id="modal-title">إمتى تحب الخدمة؟</h2>
-                    <p className="modal-lead">
-                      اختار الوقت المناسب ليك، وممكن تضيف صورة توضّح المشكلة.
-                    </p>
-                    <div className="progress">
-                      <span style={{ width: "66%" }}></span>
-                    </div>
-                    <div className="form-row">
-                      <div className="field">
-                        <label htmlFor="service-date">اليوم</label>
-                        <select
-                          id="service-date"
-                          value={serviceDate}
-                          onChange={(e) => setServiceDate(e.target.value)}
-                        >
-                          <option>أقرب وقت متاح</option>
-                          <option>النهارده</option>
-                          <option>بكرة</option>
-                          <option>اختار يوم تاني</option>
-                        </select>
-                      </div>
-                      <div className="field">
-                        <label htmlFor="service-time">الوقت</label>
-                        <select
-                          id="service-time"
-                          value={serviceTime}
-                          onChange={(e) => setServiceTime(e.target.value)}
-                        >
-                          <option>أي وقت مناسب</option>
-                          <option>الصبح</option>
-                          <option>بعد الظهر</option>
-                          <option>بالليل</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="field">
-                      <label htmlFor="service-budget">
-                        ميزانيتك التقريبية (اختياري)
-                      </label>
-                      <input
-                        id="service-budget"
-                        value={serviceBudget}
-                        onChange={(e) => setServiceBudget(e.target.value)}
-                        placeholder="مثال: من ٣٠٠ لـ ٥٠٠ جنيه"
-                      />
-                    </div>
-                    <div className="upload-box">
-                      صورة للمشكلة (اختياري)
-                      <br />
-                      <input
-                        id="service-photo"
-                        type="file"
-                        accept="image/*"
-                        multiple
-                      />
-                    </div>
-                    <div className="modal-actions">
-                      <button
-                        type="button"
-                        className="button button-outline"
-                        id="service-back"
-                        onClick={() => setServiceStep(1)}
-                      >
-                        رجوع
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-primary"
-                        id="service-next"
-                        onClick={() => setServiceStep(3)}
-                      >
-                        شوف الاختيارات <span>←</span>
-                      </button>
-                    </div>
-                  </>
-                )}
-
-                {serviceStep === 3 && (
-                  <>
-                    <p className="modal-eyebrow">
-                      اختيارات مناسبة — عرض تجريبي
-                    </p>
-                    <h2 id="modal-title">مقدمو خدمة قريبين منك</h2>
-                    <p className="modal-lead">
-                      البيانات دي أمثلة للواجهة فقط. المطابقة الحقيقية هتعتمد
-                      على التخصص والمنطقة والتوافر.
-                    </p>
-                    <div className="result-grid">
-                      <div className="provider-result">
-                        <div>
-                          <b>أحمد — {serviceType || "فني صيانة"}</b>
-                          <small>
-                            {serviceArea || "منطقتك"} · خبرة ٧ سنين · متاح بكرة
-                          </small>
-                        </div>
-                        <span className="badge">ملف مكتمل</span>
-                      </div>
-                      <div className="provider-result">
-                        <div>
-                          <b>محمود — مقدم خدمة</b>
-                          <small>
-                            {serviceArea || "منطقتك"} · خبرة ٤ سنين · تقييمات
-                            عملاء
-                          </small>
-                        </div>
-                        <span className="badge">قريب منك</span>
-                      </div>
-                    </div>
-                    <p className="demo-note">
-                      قبل تأكيد الطلب، هتشوف تفاصيل العمل والسعر المتوقع وطريقة
-                      التواصل بوضوح.
-                    </p>
-                    <div className="modal-actions">
-                      <button
-                        type="button"
-                        className="button button-outline"
-                        id="service-back"
-                        onClick={() => setServiceStep(2)}
-                      >
-                        رجوع
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-primary"
-                        id="send-request"
-                        onClick={() =>
-                          showToast(
-                            "نموذج توضيحي — إرسال الطلب يحتاج حسابات وخادمًا خلفيًا"
-                          )
-                        }
-                      >
-                        طلب تواصل
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {modalKind === "company" && (
-              <div id="modal-content">
-                <p className="modal-eyebrow">مسار الشركات</p>
-                <h2 id="modal-title">توظيف أسهل للفرق</h2>
-                <p className="modal-lead">
-                  مساحة الشركات جزء من الرؤية الكاملة. في النموذج الأولي بنعرضها
-                  كمسار قادم بينما نركز على تجربة العامل والعميل.
-                </p>
-                <div className="provider-result">
-                  <div>
-                    <b>نشر وظيفة</b>
-                    <small>المسمى، المكان، المهارات، ونوع الدوام</small>
-                  </div>
-                  <span className="badge">مرحلة لاحقة</span>
-                </div>
-                <div className="provider-result">
-                  <div>
-                    <b>دليل المرشحين</b>
-                    <small>ملفات مهنية ومهارات وأعمال سابقة</small>
-                  </div>
-                  <span className="badge">مرحلة لاحقة</span>
-                </div>
-                <div className="modal-actions">
-                  <span className="step-label">
-                    كل الأسماء والوظائف هنا أمثلة فقط
-                  </span>
-                  <button
-                    type="button"
-                    className="button button-outline"
-                    id="company-close"
-                    onClick={closeModal}
-                  >
-                    تمام
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-      <div
-        className={`toast ${toastMsg ? "show" : ""}`}
-        role="status"
-        aria-live="polite"
-      >
-        {toastMsg ?? ""}
       </div>
-    </>
+
+      {/* محتوى الصفحة */}
+      <section className="relative z-10 mx-auto my-auto flex w-full max-w-md flex-col items-center text-center py-6">
+        {/* دايرة الشعار */}
+        <div
+          className={`mb-7 flex h-40 w-40 items-center justify-center rounded-full transition-colors duration-200 ${
+            isBlack
+              ? "bg-zinc-900 border border-zinc-800 shadow-[0_14px_30px_rgba(0,0,0,0.65)]"
+              : "bg-gradient-to-b from-[#f8faff] to-[#e9efff] shadow-[0_14px_30px_rgba(30,58,138,0.12),inset_0_2px_4px_rgba(255,255,255,0.9)]"
+          }`}
+        >
+          <span className="bwcr-logo-3d text-[38px] font-black tracking-tight select-none">
+            BWCR
+          </span>
+        </div>
+
+        {/* العنوان */}
+        <h1
+          className={`mb-4 text-[38px] font-extrabold leading-tight transition-colors duration-200 ${
+            isBlack ? "text-white" : "text-[#0b0f19]"
+          }`}
+        >
+          أهلاً بيك !
+        </h1>
+
+        {/* الوصف */}
+        <p
+          className={`mb-10 max-w-[330px] text-[15.5px] font-semibold leading-[1.75] transition-colors duration-200 ${
+            isBlack ? "text-zinc-300" : "text-[#525b6c]"
+          }`}
+        >
+         ابحث عن فرصة عمل، أو اطلب خدمة فورية تصلك إلى باب منزلك أو مكتبك، أو اعثر على العمالة المناسبة لشركتك أو محلك التجاري. كل ذلك في منصة واحدة!
+        </p>
+
+        {/* الأزرار التلاتة */}
+        <div className="flex w-full max-w-[360px] flex-col gap-4">
+          {ACTIONS.map((item) => (
+            <Link
+              key={item.id}
+              href={item.href}
+              className="bwcr-pill-btn group relative flex min-h-[56px] w-full items-center justify-center rounded-full border-2 border-white/80 px-12 py-3.5 text-[15.5px] font-bold text-white transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99]"
+            >
+              <span className="leading-snug">{item.label}</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 text-lg font-bold text-white/95 transition-transform duration-150 group-hover:-translate-x-1"
+              >
+                &larr;
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <div className="h-2" />
+    </main>
   );
 }
