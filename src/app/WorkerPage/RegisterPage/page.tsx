@@ -215,7 +215,7 @@ export default function RegisterPage() {
       if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const recorder = new MediaRecorder(stream);
-        mediaRecorderRef.current = recorder;
+        audioRecorderRef.current = recorder;
 
         recorder.ondataavailable = (event) => {
           if (event.data.size > 0) {
@@ -245,7 +245,7 @@ export default function RegisterPage() {
   // إيقاف التسجيل الصوتي
   const stopRecording = () => {
     setIsRecording(false);
-    const recorder = mediaRecorderRef.current;
+    const recorder = audioRecorderRef.current;
 
     if (recorder && recorder.state !== "inactive") {
       recorder.stop();
