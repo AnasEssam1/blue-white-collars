@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type Msg = { role: "user" | "assistant" | "system"; content: string };
-
 export default function Interview() {
-  const [messages, setMessages] = useState<Msg[]>([]);
   const [profile, setProfile] = useState<Record<string, string>>({});
+  const [step, setStep] = useState(0);
   const [question, setQuestion] = useState("جاري التحضير...");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -18,7 +16,6 @@ export default function Interview() {
   const chunksRef = useRef<Blob[]>([]);
   const started = useRef(false);
 
-  // الكلام بيتعمل في المتصفح، من غير مفتاح
   function speak(t: string) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
@@ -27,22 +24,25 @@ export default function Interview() {
     window.speechSynthesis.speak(u);
   }
 
-  // ابعت رسالة المستخدم للـ API واعرض الرد
-  async function send(userText: string) {
+  async function send(message: string) {
     setBusy(true);
     setError("");
-    const next: Msg[] = [...messages, { role: "user", content: userText }];
-
     try {
       const r = await fetch("/api/interview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next, profile, workerId: "demo-worker-1" }),
+        body: JSON.stringify({ message, profile, step }),
       });
-      const data = await r.json().catch(() => ({ error: "الرد مش JSON" }));
+      const raw = await r.text();
+      let data: any;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        throw new Error(`السيرفر رجع مش JSON (status ${r.status})`);
+      }
       if (!r.ok || data.error) throw new Error(data.error ?? "خطأ غير معروف");
 
-      setMessages(data.messages);
+      setStep(data.step);
       setProfile(data.profile);
       setQuestion(data.question);
       setDone(data.done);
@@ -54,21 +54,18 @@ export default function Interview() {
     }
   }
 
-  // أول رسالة تلقائياً عشان الـ AI يبدأ يسأل
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    send("ابدأ");
+    send("__start__");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // تحويل الصوت لنص وإرساله
   async function transcribeAndSend(blob: Blob, type: string) {
     setBusy(true);
     const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
     const fd = new FormData();
     fd.append("file", blob, `audio.${ext}`);
-
     try {
       const r = await fetch("/api/transcribe", { method: "POST", body: fd });
       const data = await r.json();
@@ -89,17 +86,14 @@ export default function Interview() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const rec = new MediaRecorder(stream);
       chunksRef.current = [];
-
       rec.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       rec.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         const type = rec.mimeType || "audio/webm";
-        const blob = new Blob(chunksRef.current, { type });
-        void transcribeAndSend(blob, type);
+        void transcribeAndSend(new Blob(chunksRef.current, { type }), type);
       };
-
       rec.start();
       recorderRef.current = rec;
       setRecording(true);
@@ -115,9 +109,11 @@ export default function Interview() {
 
   return (
     <main dir="rtl" style={{ padding: 24, fontFamily: "sans-serif", maxWidth: 480, margin: "0 auto" }}>
-      <h1>BWCR - مقابلة صوتية</h1>
-
+      <h1>BWCR - تسجيل العامل</h1>
       <p style={{ fontSize: 20 }}>{question}</p>
+      <p style={{ opacity: 0.6 }}>
+        الخطوة {Math.min(step + 1, 12)} من 12
+      </p>
 
       {busy && <p>جاري التفكير...</p>}
       {error && <p style={{ color: "red" }}>خطأ: {error}</p>}
@@ -132,7 +128,6 @@ export default function Interview() {
             {recording ? "وقف التسجيل" : "🎤 اتكلم"}
           </button>
 
-          {/* fallback لو المايك وقع في الديمو */}
           <form
             onSubmit={(e) => {
               e.preventDefault();

@@ -2,24 +2,16 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { JOBS } from "@/lib/jobs";
 
 type Stage =
-  | "phone"
-  | "otp"
   | "voice_profile"
   | "selfie"
   | "id_front"
   | "id_back"
   | "criminal_record"
+  | "job"
   | "done";
-
-type ExtractedWorkerProfile = {
-  fullName: string;
-  phone: string;
-  age: string;
-  experience: string;
-  roleStatus: string;
-};
 
 type CapturedPhotos = {
   selfie?: string;
@@ -28,71 +20,32 @@ type CapturedPhotos = {
   criminalRecord?: string;
 };
 
+const ACCOUNT_KEY = "bwcr_worker_account";
+
 function formatTimer(totalSeconds: number): string {
   const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
   const secs = String(totalSeconds % 60).padStart(2, "0");
   return `${mins}:${secs}`;
 }
 
-// تحويل الأرقام العربية المنطوقة/المكتوبة لأرقام إنجليزية للتحقق من الصيغة
-function normalizeDigits(input: string): string {
-  const arabicMap: Record<string, string> = {
-    "٠": "0",
-    "١": "1",
-    "٢": "2",
-    "٣": "3",
-    "٤": "4",
-    "٥": "5",
-    "٦": "6",
-    "٧": "7",
-    "٨": "8",
-    "٩": "9",
-  };
-  return input
-    .replace(/[٠-٩]/g, (d) => arabicMap[d] ?? d)
-    .replace(/\D/g, "");
-}
-
 export default function RegisterPage() {
   const router = useRouter();
 
-  // وضع الخلفية (فاتح / أسود) وزر الرجوع الأخضر الثابت
   const [isBlack, setIsBlack] = useState(false);
+  const [stage, setStage] = useState<Stage>("voice_profile");
+  const [aiPrompt, setAiPrompt] = useState("جاري التحضير...");
+  const [isRecording, setIsRecording] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState("");
 
-  // نبدأ بمرحلة إدخال الرقم صوتياً أولاً
-  const [stage, setStage] = useState<Stage>("phone");
-
-  // بيانات مرحلة الرقم الصوتي
-  const [phoneFeedback, setPhoneFeedback] = useState<string>(
-    "اضغط على المايك وانطق رقم موبايلك بوضوح"
-  );
-  const [simulatedPhoneInput, setSimulatedPhoneInput] = useState<string>("");
-
-  // كود التحقق التجريبي (معروض على الشاشة للتجربة)
-  const [demoOtp, setDemoOtp] = useState<string>("7492");
-  const [otpAttempts, setOtpAttempts] = useState<number>(0);
-  const [otpFeedback, setOtpFeedback] = useState<string>(
-    "انطق الكود الظاهر على الشاشة بعد الضغط على المايك"
-  );
-  const [simulatedVoiceInput, setSimulatedVoiceInput] = useState<string>("");
-
-  // حالة المايك والتسجيل الصوتي
-  const [isRecording, setIsRecording] = useState<boolean>(false);
-  const [seconds, setSeconds] = useState<number>(0);
-  const [aiPrompt, setAiPrompt] = useState<string>(
-    "أهلاً بيك! الأول اضغط على المايك وقولّي رقم موبايلك عشان نبعتلك كود التفعيل."
-  );
-
-  // البيانات المستخرجة من صوت العامل بواسطة AI
-  const [profile, setProfile] = useState<ExtractedWorkerProfile>({
-    fullName: "",
-    phone: "",
-    age: "",
-    experience: "",
-    roleStatus: "",
+  const [agentProfile, setAgentProfile] = useState<Record<string, string>>({});
+  const agentRef = useRef<{ step: number; profile: Record<string, string> }>({
+    step: 0,
+    profile: {},
   });
+  const startedRef = useRef(false);
 
-  // الكاميرا والصور الملتقطة مباشرة من الموبايل/الجهاز
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -101,16 +54,16 @@ export default function RegisterPage() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [photos, setPhotos] = useState<CapturedPhotos>({});
 
+  const [selectedJob, setSelectedJob] = useState("");
+  const [selectedSpecialty, setSelectedSpecialty] = useState("");
+
   // مؤقت التسجيل
   useEffect(() => {
     if (!isRecording) return;
-    const id = window.setInterval(() => {
-      setSeconds((prev) => prev + 1);
-    }, 1000);
+    const id = window.setInterval(() => setSeconds((p) => p + 1), 1000);
     return () => window.clearInterval(id);
   }, [isRecording]);
 
-  // نطق توجيهات الـ AI صوتياً إن أمكن
   const speakAi = (text: string) => {
     setAiPrompt(text);
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -121,155 +74,115 @@ export default function RegisterPage() {
     }
   };
 
-  // خوارزمية استخراج رقم الموبايل من الصوت (Placeholder قابل للربط بـ STT)
-  const extractPhoneFromVoiceDemo = async (
-    _audioBlob: Blob | null,
-    spokenOrSimulated: string
-  ) => {
-    await new Promise((res) => setTimeout(res, 400));
+  // يكلم الـ agent ويحدّث الحالة من الرد
+  const askAgent = async (message: string) => {
+    const r = await fetch("/api/interview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message,
+        profile: agentRef.current.profile,
+        step: agentRef.current.step,
+      }),
+    });
+    const data = await r.json();
+    if (!r.ok || data.error) throw new Error(data.error ?? "خطأ في الـ agent");
 
-    const digits = normalizeDigits(spokenOrSimulated);
-    const resolvedPhone = digits.length >= 10 ? digits : "01012345678";
-
-    setProfile((prev) => ({ ...prev, phone: resolvedPhone }));
-    const freshOtp = String(Math.floor(1000 + Math.random() * 9000));
-    setDemoOtp(freshOtp);
-    setOtpAttempts(0);
-    setSimulatedVoiceInput("");
-    setPhoneFeedback(`تم التقاط الرقم: ${resolvedPhone}`);
-    setStage("otp");
-    setOtpFeedback(
-      `بعتنالك كود التحقق على ${resolvedPhone}. الكود التجريبي الحالي هو ${freshOtp} — انطقه بعد الضغط على المايك.`
-    );
-    speakAi(
-      `تمام، سجلت رقمك ${resolvedPhone}. دلوقتي قولّي كود التفعيل اللي وصلك على SMS أو واتساب.`
-    );
+    agentRef.current = { step: data.step, profile: data.profile };
+    setAgentProfile(data.profile);
+    speakAi(data.question);
+    return data as { done: boolean };
   };
 
-  // خوارزمية التحقق من الكود المنطوق / المدخل في الديمو
-  const runOtpAlgorithm = (spokenOrEntered: string) => {
-    const cleaned = spokenOrEntered.trim();
-    const noCodePhrases = ["مفيش", "لم يصل", "ماوصلش", "ما وصلش", "مش واصل"];
-
-    if (noCodePhrases.some((phrase) => cleaned.includes(phrase))) {
-      handleResendOtpAlgorithm();
+  // الإجابة (صوت أو كتابة) بتتعامل بنفس الطريقة
+  const handleAnswer = async (text: string) => {
+    if (!text) {
+      speakAi("ما سمعتكش كويس، ممكن تعيد؟");
       return;
     }
-
-    const digitsOnly = normalizeDigits(cleaned);
-    if (digitsOnly && digitsOnly === demoOtp) {
-      setOtpFeedback("تم تأكيد الكود بنجاح! جاري الانتقال لتسجيل بياناتك بالصوت.");
-      setStage("voice_profile");
-      speakAi(
-        "ممتاز! دلوقتي اضغط على المايك واحكي بصوتك: اسمك إيه، سنك، خبرتك، وشغال إيه أو لو مش شغال حابب تشتغل إيه من المتاح عندنا."
-      );
-    } else {
-      const nextAttempts = otpAttempts + 1;
-      setOtpAttempts(nextAttempts);
-      setOtpFeedback(
-        `الكود غير مطابق (المحاولة ${nextAttempts}). الكود التجريبي الحالي هو ${demoOtp}، أو قل "مفيش حاجة وصلتني".`
-      );
-    }
-  };
-
-  // خوارزمية إعادة إرسال الكود عند قول "مفيش حاجة وصلتني"
-  const handleResendOtpAlgorithm = () => {
-    const freshCode = String(Math.floor(1000 + Math.random() * 9000));
-    setDemoOtp(freshCode);
-    setOtpAttempts(0);
-    setSimulatedVoiceInput("");
-    setOtpFeedback(
-      `تم إرسال كود جديد على SMS وواتساب (كود الديمو الجديد: ${freshCode}). انطقه الآن.`
-    );
-    speakAi("تمام، بعتنالك كود جديد دلوقتي. انطق الكود الجديد لما يوصلك.");
-  };
-
-  // خوارزمية استخراج بيانات العامل من الصوت (Placeholder قابل للربط بـ STT + LLM)
-  const extractProfileFromVoiceDemo = async (
-    _audioBlob: Blob | null,
-    durationSec: number
-  ) => {
-    await new Promise((res) => setTimeout(res, 500));
-
-    setProfile((prev) => ({
-      fullName: "محمود حسن علي (مستخرج بالصوت)",
-      phone: prev.phone || "01012345678",
-      age: "29 سنة",
-      experience: `خبرة عملية مسجلة (${Math.max(1, durationSec)} ثانية تسجيل)`,
-      roleStatus: "فني صيانة / متاح لفرص العمل بالمنصة",
-    }));
-
-    setStage("selfie");
-    speakAi(
-      "تمام جداً، استخرجت بياناتك المبدئية. الخطوة الجاية: هنفتح الكاميرا عشان تصور نفسك صورة سيلفي."
-    );
-  };
-
-  // بدء التسجيل الصوتي
-  const startRecording = async () => {
-    setSeconds(0);
-    setIsRecording(true);
-    audioChunksRef.current = [];
-
+    setBusy(true);
     try {
-      if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const recorder = new MediaRecorder(stream);
-        audioRecorderRef.current = recorder;
-
-        recorder.ondataavailable = (event) => {
-          if (event.data.size > 0) {
-            audioChunksRef.current.push(event.data);
-          }
-        };
-
-        recorder.onstop = async () => {
-          stream.getTracks().forEach((t) => t.stop());
-          const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-          if (stage === "phone") {
-            await extractPhoneFromVoiceDemo(blob, simulatedPhoneInput);
-          } else if (stage === "otp") {
-            runOtpAlgorithm(simulatedVoiceInput || demoOtp);
-          } else if (stage === "voice_profile") {
-            await extractProfileFromVoiceDemo(blob, seconds);
-          }
-        };
-
-        recorder.start();
+      const out = await askAgent(text);
+      if (out.done) {
+        setStage("selfie");
+        speakAi("تمام، بياناتك اتسجلت. الخطوة الجاية: صور نفسك سيلفي.");
       }
-    } catch {
-      // fallback في حال عدم السماح بالمايك أثناء التجربة
+    } catch (e) {
+      console.error(e);
+      speakAi("حصلت مشكلة، جرّب تاني.");
+    } finally {
+      setBusy(false);
     }
   };
 
-  // إيقاف التسجيل الصوتي
+  const transcribeBlob = async (blob: Blob): Promise<string> => {
+    const fd = new FormData();
+    fd.append("file", blob, "audio.webm");
+    const r = await fetch("/api/transcribe", { method: "POST", body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error ?? "فشل التحويل");
+    return String(data.text ?? "").trim();
+  };
+
+  const handleVoiceAnswer = async (blob: Blob) => {
+    setBusy(true);
+    let text = "";
+    try {
+      text = await transcribeBlob(blob);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setBusy(false);
+    }
+    await handleAnswer(text);
+  };
+
+  // أول سؤال من الـ agent
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    void askAgent("__start__");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        void handleVoiceAnswer(blob);
+      };
+
+      recorder.start();
+      setSeconds(0);
+      setIsRecording(true);
+    } catch {
+      speakAi("اسمح للمايك من المتصفح عشان أسمعك.");
+    }
+  };
+
   const stopRecording = () => {
     setIsRecording(false);
     const recorder = audioRecorderRef.current;
-
-    if (recorder && recorder.state !== "inactive") {
-      recorder.stop();
-    } else {
-      if (stage === "phone") {
-        void extractPhoneFromVoiceDemo(null, simulatedPhoneInput);
-      } else if (stage === "otp") {
-        runOtpAlgorithm(simulatedVoiceInput || demoOtp);
-      } else if (stage === "voice_profile") {
-        void extractProfileFromVoiceDemo(null, seconds);
-      }
-    }
-    setSeconds(0);
+    if (recorder && recorder.state !== "inactive") recorder.stop();
   };
 
   const handleMicToggle = async () => {
-    if (isRecording) {
-      stopRecording();
-    } else {
-      await startRecording();
-    }
+    if (isRecording) stopRecording();
+    else await startRecording();
   };
 
-  // تشغيل الكاميرا حسب المرحلة (سيلفي أمامية أو مستندات خلفية)
+  // الكاميرا للمراحل الصور
   const isCameraStage =
     stage === "selfie" ||
     stage === "id_front" ||
@@ -327,7 +240,6 @@ export default function RegisterPage() {
     };
   }, [stage, isCameraStage]);
 
-  // التقاط الصورة من الكاميرا والانتقال للمرحلة التالية
   const capturePhotoAndAdvance = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -357,10 +269,29 @@ export default function RegisterPage() {
       speakAi("آخر صورة: صوّر الفيش الجنائي بوضوح عشان نراجعه.");
     } else if (stage === "criminal_record") {
       setPhotos((prev) => ({ ...prev, criminalRecord: dataUrl || "captured" }));
-      setStage("done");
-      speakAi("تم تسجيل بياناتك وصورك بنجاح وجاهزة للمراجعة وإنشاء البروفايل والـ CV.");
+      setStage("job");
+      speakAi("آخر خطوة: اختار الوظيفة اللي عايز تشتغلها من القايمة.");
     }
   };
+
+  // حفظ الحساب (ديمو على الجهاز) والانتقال لتسجيل الدخول
+  const finishRegistration = () => {
+    const account = {
+      phone: agentProfile.phone ?? "",
+      profile: agentProfile,
+      job: JOBS.find((j) => j.id === selectedJob)?.name ?? "",
+      specialty: selectedSpecialty,
+      photos: Object.keys(photos),
+      status: "pending_review",
+      createdAt: new Date().toISOString(),
+    };
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    router.push("/WorkerPage/LoginPage");
+  };
+
+  const inputClass = `w-full rounded-xl border px-3 py-2 text-sm ${
+    isBlack ? "border-zinc-700 bg-zinc-900 text-white" : "border-slate-300 bg-white text-slate-900"
+  }`;
 
   return (
     <main
@@ -392,7 +323,7 @@ export default function RegisterPage() {
         }`}
       />
 
-      {/* الشريط العلوي: زر الرجوع الأخضر الثابت + زر تبديل الوضع */}
+      {/* الشريط العلوي */}
       <div className="relative z-10 mx-auto flex w-full max-w-md items-center justify-between">
         <button
           type="button"
@@ -431,22 +362,22 @@ export default function RegisterPage() {
 
       {/* المحتوى الرئيسي */}
       <section className="relative z-10 mx-auto my-auto flex w-full max-w-md flex-1 flex-col items-center justify-center py-6 text-center">
-        {/* رسالة الـ AI Agent الحالية */}
+        {/* رسالة الـ AI */}
         <div
-          className={`mb-5 w-full rounded-2xl border p-4 text-sm font-bold leading-relaxed shadow-sm ${
+          className={`mb-6 w-full rounded-2xl border p-5 text-lg font-bold leading-relaxed shadow-sm ${
             isBlack
               ? "border-zinc-800 bg-zinc-900/90 text-zinc-100"
               : "border-white/90 bg-white/85 text-slate-800"
           }`}
         >
-          <span className="mb-1 block text-xs font-extrabold text-blue-500">
+          <span className="mb-2 block text-sm font-extrabold text-blue-500">
             مساعد BWCR الصوتي (AI)
           </span>
           <p>{aiPrompt}</p>
         </div>
 
-        {/* المراحل الصوتية: 1- الرقم صوتياً، 2- كود التحقق، 3- تسجيل بيانات العامل */}
-        {(stage === "phone" || stage === "otp" || stage === "voice_profile") && (
+        {/* مرحلة الأسئلة الصوتية: المايك في النص ومدخل نص تحته */}
+        {stage === "voice_profile" && (
           <div
             className={`w-full rounded-3xl border p-6 shadow-lg ${
               isBlack
@@ -454,128 +385,64 @@ export default function RegisterPage() {
                 : "border-white/80 bg-white/90 text-slate-900"
             }`}
           >
-            {stage === "phone" && (
-              <div className="mb-5 rounded-2xl bg-blue-500/10 p-3 text-center">
-                <p className="text-xs font-bold text-blue-600 dark:text-blue-400">
-                  إدخال رقم الموبايل بالصوت (الخطوة الأولى)
-                </p>
-                <p className="mt-1 text-xs opacity-80">{phoneFeedback}</p>
-
-                {/* محاكاة سريعة لاختبار رقم منطوق في الديمو */}
-                <div className="mt-3 flex flex-col items-center gap-2">
-                  <input
-                    type="tel"
-                    dir="ltr"
-                    value={simulatedPhoneInput}
-                    onChange={(e) => setSimulatedPhoneInput(e.target.value)}
-                    placeholder="01012345678 (اختياري للتجربة)"
-                    className={`w-full rounded-xl border px-3 py-1.5 text-center text-xs ${
-                      isBlack
-                        ? "border-zinc-700 bg-zinc-900 text-white"
-                        : "border-slate-300 bg-white text-slate-900"
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void extractPhoneFromVoiceDemo(
-                        null,
-                        simulatedPhoneInput || "01012345678"
-                      )
-                    }
-                    className="rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white"
-                  >
-                    تأكيد رقم تجريبي سريع
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {stage === "otp" && (
-              <div className="mb-5 rounded-2xl bg-blue-500/10 p-3 text-center">
-                <p className="text-xs font-bold opacity-75">
-                  كود التحقق التجريبي (SMS / واتساب) للرقم {profile.phone || "—"}:
-                </p>
-                <p className="mt-1 font-mono text-2xl font-black tracking-widest text-blue-600 dark:text-blue-400">
-                  {demoOtp}
-                </p>
-                <p className="mt-1 text-xs opacity-80">{otpFeedback}</p>
-
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  <input
-                    type="text"
-                    value={simulatedVoiceInput}
-                    onChange={(e) => setSimulatedVoiceInput(e.target.value)}
-                    placeholder={`اكتب ${demoOtp} أو "مفيش حاجة وصلتني"`}
-                    className={`w-full rounded-xl border px-3 py-1.5 text-xs ${
-                      isBlack
-                        ? "border-zinc-700 bg-zinc-900 text-white"
-                        : "border-slate-300 bg-white text-slate-900"
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => runOtpAlgorithm(demoOtp)}
-                    className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white"
-                  >
-                    تجربة كود صحيح
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => runOtpAlgorithm("0000")}
-                    className="rounded-full bg-rose-600 px-3 py-1 text-xs font-bold text-white"
-                  >
-                    تجربة كود غلط
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResendOtpAlgorithm}
-                    className="rounded-full bg-amber-600 px-3 py-1 text-xs font-bold text-white"
-                  >
-                    مفيش حاجة وصلتني
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {stage === "voice_profile" && (
-              <p className="mb-4 text-xs font-semibold leading-relaxed opacity-80">
-                اتكلم بصوتك عن: اسمك، سنك، خبرتك، وشغال إيه أو لو مش شغال حاجة
-                حابب تشتغل إيه من المتاح عندنا.
-              </p>
-            )}
-
-            <p className="mb-1 text-base font-bold" aria-live="polite">
-              {isRecording ? "جاري التسجيل…" : "اضغط للتسجيل"}
+            <p className="mb-5 text-sm font-semibold leading-relaxed opacity-80">
+              اتكلم بصوتك أو اكتب: اسمك بالكامل، رقم موبايلك، تاريخ ميلادك، محافظتك
+              وعنوانك، وخبرتك وشغلك السابق.
             </p>
-            <p
-              dir="ltr"
-              className="mb-7 font-mono text-3xl font-bold tabular-nums opacity-70"
-            >
+
+            <p className="mb-1 text-lg font-bold" aria-live="polite">
+              {busy ? "جاري المعالجة…" : isRecording ? "جاري التسجيل…" : "اضغط للتسجيل"}
+            </p>
+            <p dir="ltr" className="mb-6 font-mono text-3xl font-bold tabular-nums opacity-70">
               {formatTimer(seconds)}
             </p>
 
-            {/* زر المايك بنفس الشكل والحركة النابضة */}
             <button
               type="button"
               onClick={handleMicToggle}
+              disabled={busy}
               aria-label={isRecording ? "إيقاف التسجيل" : "تسجيل"}
-              className={`bwcr-mic-btn relative inline-grid h-28 w-28 place-items-center rounded-full text-white transition-transform duration-150 hover:scale-105 active:scale-95 ${
+              className={`bwcr-mic-btn relative inline-grid h-36 w-36 place-items-center rounded-full text-white transition-transform duration-150 hover:scale-105 active:scale-95 disabled:opacity-60 ${
                 isRecording ? "recording bg-[#e5484d]" : "bg-[#3a7bd5]"
               }`}
             >
-              <svg className="h-12 w-12 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+              <svg className="h-16 w-16 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z" />
               </svg>
             </button>
 
-            <p className="mt-7 text-xs font-medium opacity-75">
+            <p className="mt-6 text-xs font-medium opacity-75">
               {isRecording ? "اضغط مرة أخرى للإيقاف" : "سجّل الآن"}
             </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const t = typed.trim();
+                if (!t || busy) return;
+                setTyped("");
+                void handleAnswer(t);
+              }}
+              className="mt-6 flex gap-2"
+            >
+              <input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder="أو اكتب إجابتك هنا"
+                className={inputClass}
+              />
+              <button
+                type="submit"
+                disabled={busy || !typed.trim()}
+                className="shrink-0 rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+              >
+                ابعت
+              </button>
+            </form>
           </div>
         )}
 
-        {/* المراحل 4 إلى 7: تصوير مباشر بالكاميرا (سيلفي - البطاقة وش وضهر - الفيش الجنائي) */}
+        {/* مرحلة الكاميرا */}
         {isCameraStage && (
           <div
             className={`w-full rounded-3xl border p-5 shadow-lg ${
@@ -600,12 +467,7 @@ export default function RegisterPage() {
               </p>
             ) : (
               <div className="relative mb-4 aspect-[4/3] w-full overflow-hidden rounded-2xl bg-black">
-                <video
-                  ref={videoRef}
-                  playsInline
-                  muted
-                  className="h-full w-full object-cover"
-                />
+                <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
               </div>
             )}
 
@@ -621,7 +483,63 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {/* المرحلة الأخيرة: ملخص مبدئي للبروفايل والـ CV والصور */}
+        {/* مرحلة اختيار الوظيفة */}
+        {stage === "job" && (
+          <div
+            className={`w-full rounded-3xl border p-6 shadow-lg ${
+              isBlack
+                ? "border-zinc-800 bg-zinc-900 text-white"
+                : "border-white/80 bg-white/90 text-slate-900"
+            }`}
+          >
+            <h1 className="mb-4 text-xl font-extrabold">اختار شغلك</h1>
+
+            <select
+              value={selectedJob}
+              onChange={(e) => {
+                setSelectedJob(e.target.value);
+                setSelectedSpecialty("");
+              }}
+              className="mb-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            >
+              <option value="">— اختار الوظيفة —</option>
+              {JOBS.map((j) => (
+                <option key={j.id} value={j.id}>
+                  {j.name}
+                </option>
+              ))}
+            </select>
+
+            {selectedJob && (
+              <select
+                value={selectedSpecialty}
+                onChange={(e) => setSelectedSpecialty(e.target.value)}
+                className="mb-5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="">— التخصص —</option>
+                {JOBS.find((j) => j.id === selectedJob)?.specialties.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              disabled={!selectedJob || !selectedSpecialty}
+              onClick={() => {
+                setStage("done");
+                speakAi("تم تجهيز بياناتك وصورك، وهتتراجع من الإدارة قبل ما يظهر لأي شركة.");
+              }}
+              className="bwcr-pill-btn flex min-h-[52px] w-full items-center justify-center rounded-full border-2 border-white/80 px-6 py-3 text-sm font-bold text-white disabled:opacity-50"
+            >
+              تأكيد وإنهاء التسجيل
+            </button>
+          </div>
+        )}
+
+        {/* ملخص البيانات */}
         {stage === "done" && (
           <div
             className={`w-full rounded-3xl border p-6 text-right shadow-lg ${
@@ -634,20 +552,16 @@ export default function RegisterPage() {
               تم تجهيز بياناتك المبدئية
             </h1>
             <ul className="space-y-2 text-sm">
+              <li><b>الاسم:</b> {agentProfile.full_name || "—"}</li>
+              <li><b>الرقم:</b> {agentProfile.phone || "—"}</li>
+              <li><b>تاريخ الميلاد:</b> {agentProfile.birth_date || "—"}</li>
+              <li><b>المحافظة:</b> {agentProfile.governorate || "—"}</li>
+              <li><b>العنوان:</b> {agentProfile.address || "—"}</li>
+              <li><b>الخبرة:</b> {agentProfile.years_experience || "—"}</li>
               <li>
-                <b>الاسم:</b> {profile.fullName || "—"}
-              </li>
-              <li>
-                <b>الرقم:</b> {profile.phone || "—"}
-              </li>
-              <li>
-                <b>السن:</b> {profile.age || "—"}
-              </li>
-              <li>
-                <b>الخبرة:</b> {profile.experience || "—"}
-              </li>
-              <li>
-                <b>الوضع الوظيفي:</b> {profile.roleStatus || "—"}
+                <b>الوظيفة:</b>{" "}
+                {JOBS.find((j) => j.id === selectedJob)?.name || "—"}
+                {selectedSpecialty ? ` / ${selectedSpecialty}` : ""}
               </li>
               <li>
                 <b>الصور الملتقطة:</b>{" "}
@@ -661,13 +575,24 @@ export default function RegisterPage() {
                   .join(" · ") || "مكتملة"}
               </li>
             </ul>
+
+            <p className="mt-4 text-xs opacity-75">
+              البيانات دي مش هتظهر لأي شركة غير لما الإدارة تراجعها وتوافق. ولو فيه غلط، تقدر تبلغ الدعم.
+            </p>
+
+            <button
+              type="button"
+              onClick={finishRegistration}
+              className="bwcr-pill-btn mt-5 flex min-h-[52px] w-full items-center justify-center rounded-full border-2 border-white/80 px-6 py-3 text-sm font-bold text-white"
+            >
+              متابعة لتسجيل الدخول
+            </button>
           </div>
         )}
       </section>
 
       <div className="h-2" />
 
-      {/* حركة نبض المايك بنفس أسلوب البروتوتايب */}
       <style jsx>{`
         .bwcr-mic-btn.recording::before,
         .bwcr-mic-btn.recording::after {

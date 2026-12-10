@@ -7,6 +7,7 @@ type ActionItem = {
   id: string;
   label: string;
   href: string;
+  disabled?: boolean;
 };
 
 const ACTIONS: ActionItem[] = [
@@ -18,12 +19,13 @@ const ACTIONS: ActionItem[] = [
   {
     id: "instant-service",
     label: "عايز خدمة فورية",
-    href: "/instant-service",
+    href: "/UserRequestServicePage",
   },
   {
     id: "hire",
     label: "محتاج عمال لشركتي، مطعمي، محلي",
-    href: "/hire",
+    href: "#",
+    disabled: true,
   },
 ];
 
@@ -117,27 +119,53 @@ export default function HomePage() {
             isBlack ? "text-zinc-300" : "text-[#525b6c]"
           }`}
         >
-         ابحث عن فرصة عمل، أو اطلب خدمة فورية تصلك إلى باب منزلك أو مكتبك، أو اعثر على العمالة المناسبة لشركتك أو محلك التجاري. كل ذلك في منصة واحدة!
+          ابحث عن فرصة عمل، أو اطلب خدمة فورية تصلك إلى باب منزلك أو مكتبك، أو اعثر على العمالة المناسبة لشركتك أو محلك التجاري. كل ذلك في منصة واحدة!
         </p>
 
         {/* الأزرار التلاتة */}
         <div className="flex w-full max-w-[360px] flex-col gap-4">
-          {ACTIONS.map((item) => (
-            <Link
-              key={item.id}
-              href={item.href}
-              className="bwcr-pill-btn group relative flex min-h-[56px] w-full items-center justify-center rounded-full border-2 border-white/80 px-12 py-3.5 text-[15.5px] font-bold text-white transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99]"
-            >
-              <span className="leading-snug">{item.label}</span>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute left-4 text-lg font-bold text-white/95 transition-transform duration-150 group-hover:-translate-x-1"
-              >
-                &larr;
-              </span>
-            </Link>
-          ))}
+          {ACTIONS.map((item) => {
+            const pillClass =
+              "bwcr-pill-btn group relative flex min-h-[56px] w-full items-center justify-center rounded-full border-2 border-white/80 px-12 py-3.5 text-[15.5px] font-bold text-white transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99]";
+
+            if (item.disabled) {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className={`${pillClass} cursor-not-allowed bg-slate-400 opacity-70 hover:translate-y-0`}
+                >
+                  <span className="leading-snug">{item.label}</span>
+                  <span className="absolute left-4 rounded-full bg-slate-900/80 px-2 py-0.5 text-[11px]">
+                    تحت التطوير
+                  </span>
+                </button>
+              );
+            }
+
+            return (
+              <Link key={item.id} href={item.href} className={pillClass}>
+                <span className="leading-snug">{item.label}</span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-4 text-lg font-bold text-white/95 transition-transform duration-150 group-hover:-translate-x-1"
+                >
+                  &larr;
+                </span>
+              </Link>
+            );
+          })}
         </div>
+
+        {/* زر الزائر */}
+        <Link
+          href="/guest"
+          className="mt-6 text-sm font-bold underline underline-offset-4"
+        >
+          ادخل كزائر وشوف المنصة الأول
+        </Link>
       </section>
 
       <div className="h-2" />
