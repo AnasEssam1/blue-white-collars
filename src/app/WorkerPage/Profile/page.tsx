@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useTheme } from "../../../context/ThemeContext";
 
 type ActivityItem = {
   id: string;
@@ -29,7 +30,7 @@ const RECENT_ACTIVITIES: ActivityItem[] = [
 ];
 
 export default function Profile() {
-  const [isBlack, setIsBlack] = useState(false);
+  const {isBlack, toggleTheme} = useTheme();
 
   return (
     <main
@@ -71,7 +72,7 @@ export default function Profile() {
             type="button"
             aria-label={isBlack ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الأسود"}
             aria-pressed={isBlack}
-            onClick={() => setIsBlack((prev) => !prev)}
+            onClick={toggleTheme}
             className={`flex h-11 w-11 items-center justify-center rounded-full shadow-sm transition active:scale-95 ${
               isBlack
                 ? "bg-zinc-900 text-amber-400 ring-1 ring-zinc-700 hover:bg-zinc-800"

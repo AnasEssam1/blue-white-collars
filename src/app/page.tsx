@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useTheme } from "../context/ThemeContext";
 
 type ActionItem = {
   id: string;
@@ -30,7 +31,7 @@ const ACTIONS: ActionItem[] = [
 ];
 
 export default function HomePage() {
-  const [isBlack, setIsBlack] = useState(false);
+  const {isBlack, toggleTheme} = useTheme();
 
   return (
     <main
@@ -68,7 +69,7 @@ export default function HomePage() {
           type="button"
           aria-label={isBlack ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الأسود"}
           aria-pressed={isBlack}
-          onClick={() => setIsBlack((prev) => !prev)}
+          onClick={toggleTheme}
           className={`flex h-11 w-11 items-center justify-center rounded-full shadow-md transition active:scale-95 ${
             isBlack
               ? "bg-zinc-900 text-amber-400 ring-1 ring-zinc-700 hover:bg-zinc-800"
@@ -161,10 +162,10 @@ export default function HomePage() {
 
         {/* زر الزائر */}
         <Link
-          href="/guest"
+          href="/GuestModePage"
           className="mt-6 text-sm font-bold underline underline-offset-4"
         >
-          ادخل كزائر وشوف المنصة الأول
+          ادخل كزائر وشوف الخدمات المتاحة على منصتنا !
         </Link>
       </section>
 

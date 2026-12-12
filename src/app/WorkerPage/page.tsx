@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTheme } from "../../context/ThemeContext";
 
 export default function WorkerAuthChoicePage() {
-  const [isBlack, setIsBlack] = useState(false);
+  const { isBlack, toggleTheme } = useTheme();
   const router = useRouter();
 
   return (
@@ -56,7 +56,7 @@ export default function WorkerAuthChoicePage() {
           type="button"
           aria-label={isBlack ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الأسود"}
           aria-pressed={isBlack}
-          onClick={() => setIsBlack((prev) => !prev)}
+          onClick={toggleTheme}
           className={`flex h-11 w-11 items-center justify-center rounded-full shadow-md transition active:scale-95 ${
             isBlack
               ? "bg-zinc-900 text-amber-400 ring-1 ring-zinc-700 hover:bg-zinc-800"

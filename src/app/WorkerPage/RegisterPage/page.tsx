@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { JOBS } from "@/lib/jobs";
+import { useTheme } from "../../../context/ThemeContext";
 
 type Stage =
   | "voice_profile"
@@ -31,7 +32,7 @@ function formatTimer(totalSeconds: number): string {
 export default function RegisterPage() {
   const router = useRouter();
 
-  const [isBlack, setIsBlack] = useState(false);
+  const {isBlack, toggleTheme} = useTheme();
   const [stage, setStage] = useState<Stage>("voice_profile");
   const [aiPrompt, setAiPrompt] = useState("جاري التحضير...");
   const [isRecording, setIsRecording] = useState(false);
@@ -341,7 +342,7 @@ export default function RegisterPage() {
           type="button"
           aria-label={isBlack ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الأسود"}
           aria-pressed={isBlack}
-          onClick={() => setIsBlack((prev) => !prev)}
+          onClick={toggleTheme}
           className={`flex h-11 w-11 items-center justify-center rounded-full shadow-md transition active:scale-95 ${
             isBlack
               ? "bg-zinc-900 text-amber-400 ring-1 ring-zinc-700 hover:bg-zinc-800"
